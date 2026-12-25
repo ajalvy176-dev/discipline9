@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Discipline 90">
+<title>Discipline 90</title>
+<style>
+:root{--bg:#eef3f1;--ink:#12302b;--card:#fff;--line:#c5d3ce;--go:#0f7a5f;--on:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1e1b;--ink:#e6f0ec;--card:#172b27;--line:#2f4a43;--go:#4cc9a4;--on:#08201a;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}h1{margin:0}h2{font-size:1.1rem;margin:0 0 8px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+.r{display:flex;gap:8px;align-items:center;margin:6px 0}.r>span,.r>label{flex:1;overflow-wrap:anywhere}
+input,button{font:inherit;border-radius:8px;padding:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=text]{flex:1;min-width:0}input[type=number]{width:90px}input[type=checkbox]{width:20px;height:20px;accent-color:var(--go)}
+button{background:var(--go);color:var(--on);border:0}.s{background:none;color:var(--ink);padding:4px 8px}
+#cal{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+#cal button{padding:0;aspect-ratio:1;font-size:11px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+#cal button.done{background:var(--go);color:var(--on)}#cal button.part{border:2px solid var(--go)}#cal button.sel{outline:3px solid var(--ink)}
+</style></head><body><main>
+<h1>Discipline 90</h1><p id="status"></p>
+<section><h2>নামাজের সময়, খোবার</h2><div id="pray"></div></section>
+<section><h2>অভ্যাস</h2><div id="habits"></div><div class="r"><input type="text" id="hn" placeholder="নতুন অভ্যাস"><button id="ha">যোগ করুন</button></div></section>
+<section><h2>দিনের কাজ</h2><div id="tasks"></div><div class="r"><input type="text" id="tn" placeholder="নতুন কাজ"><button id="ta">যোগ করুন</button></div></section>
+<section><h2>পানি, ফিটনেস ও Deep Work</h2><div id="nums"></div></section>
+<section><h2>৯০ দিনের ক্যালেন্ডার</h2><div id="cal"></div></section>
+<section><h2>অগ্রগতির রিপোর্ট</h2><div id="rep"></div></section>
+<section><h2>Reminder</h2><p>নামাজ ও Workout-এর রিমাইন্ডার iPhone Calendar-এ যোগ করুন।</p><button id="ics">Calendar ফাইল নামান</button></section>
+<section><h2>ডেটা Backup</h2><button id="bk">Backup নামান</button><p>Restore করতে backup ফাইল বেছে নিন:</p><input type="file" id="rs" accept=".json"><p id="msg"></p></section>
+</main><script>
+const KEY='d90v2',$=i=>document.getElementById(i),P=n=>String(n).padStart(2,'0');
+const DAYS=[...Array(90)].map((_,i)=>new Date(Date.UTC(2026,11,26+i)).toISOString().slice(0,10));
+const now=()=>{const d=new Date();return d.getFullYear()+'-'+P(d.getMonth()+1)+'-'+P(d.getDate())};
+let S={habits:['৫ ওয়াক্ত নামাজ','Fajr-এর পর ১ ঘণ্টা ব্যায়াম','Deep Work','Dopamine Detox (অযথা social media নয়)','৮ গ্লাস পানি'].map((n,i)=>({id:'h'+i,n,from:DAYS[0]})),days:{}};
+let ok=true;
+try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){ok=false}
+const save=()=>{try{if(ok)localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$('msg').textContent='সেভ হয়নি। Backup নিন।'}};
+const clamp=d=>d<DAYS[0]?DAYS[0]:d>DAYS[89]?DAYS[89]:d;
+let sel=clamp(now()),last=now();
+const day=d=>S.days[d]||{h:{},t:[]};
+const edit=()=>S.days[sel]||(S.days[sel]={h:{},t:[]});
+const active=d=>S.habits.filter(h=>h.from<=d&&(!h.to||d<h.to));
+const score=d=>{const a=active(d);return a.length?a.filter(h=>day(d).h[h.id]).length/a.length:0};
+
+function times(iso){
+ const R=Math.PI/180,lat=26.2794*R,lng=50.2083;
+ const n=Date.parse(iso)/864e5+2440588-2451545-lng/360;
+ const g=(357.529+.98560028*n)*R,q=280.459+.98564736*n,L=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*R,e=(23.439-36e-8*n)*R;
+ const ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L))/R/15,dec=Math.asin(Math.sin(e)*Math.sin(L));
+ let eq=((q/15-ra)%24+36)%24-12;
+ const noon=15-lng/15-eq;
+ const T=a=>Math.acos((Math.sin(a*R)-Math.sin(lat)*Math.sin(dec))/(Math.cos(lat)*Math.cos(dec)))/R/15;
+ const set=noon+T(-.833);
+ let ramadan=false;
+ try{ramadan=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{month:'numeric',timeZone:'UTC'}).format(new Date(iso))==='9'}catch(e){}
+ return {Fajr:noon-T(-18.5),Sunrise:noon-T(-.833),Dhuhr:noon,Asr:noon+T(Math.atan(1/(1+Math.tan(Math.abs(lat-dec))))/R),Maghrib:set,Isha:set+(ramadan?2:1.5)};
+}
+const hm=h=>{const m=Math.round(h*60);return P(m/60|0)+':'+P(m%60)};
+
+function el(tag,props,...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
+function row(text,checked,onCheck,onEdit,onDel){
+ const box=el('input',{type:'checkbox',checked,disabled:sel>now(),onchange:()=>{onCheck(box.checked);done()}});
+ const r=el('div',{className:'r'},box,el('span',{},text));
+ const input=el('input',{type:'text',value:text});
+ r.append(el('button',{className:'s',textContent:'Edit',onclick:()=>{r.replaceChildren(input,el('button',{textContent:'Save',onclick:()=>{const v=input.value.trim();if(v)onEdit(v);done()}}));input.focus()}}),
+ el('button',{className:'s',textContent:'✕',ariaLabel:'মুছুন',onclick:()=>{onDel();done()}}));
+ return r;
+}
+function done(){save();render()}
+function render(){
+ const i=DAYS.indexOf(sel),t=now();
+ $('status').textContent=(t<DAYS[0]?'চ্যালেঞ্জ শুরু ২৬ ডিসেম্বর। ':t>DAYS[89]?'৯০ দিন শেষ। ':'')+'দেখছেন: দিন '+(i+1)+', '+sel;
+ $('pray').replaceChildren(...Object.entries(times(sel)).map(([k,v])=>el('div',{className:'r'},el('span',{},k),hm(v))));
+ $('habits').replaceChildren(...active(sel).map(h=>row(h.n,!!day(sel).h[h.id],v=>edit().h[h.id]=v,v=>h.n=v,()=>h.to=sel)));
+ $('tasks').replaceChildren(...day(sel).t.map((k,j)=>row(k.n,k.d,v=>k.d=v,v=>k.n=v,()=>edit().t.splice(j,1))));
+ $('nums').replaceChildren(...[['water','পানি (গ্লাস)'],['fit','Workout (মিনিট)'],['steps','কদম'],['deep','Deep Work (মিনিট)']].map(([k,name])=>{
+  const inp=el('input',{type:'number',min:0,inputMode:'numeric',value:day(sel)[k]||'',disabled:sel>t,onchange:()=>{edit()[k]=Math.max(0,+inp.value||0);done()}});
+  return el('div',{className:'r'},el('label',{},name),inp)}));
+ $('cal').replaceChildren(...DAYS.map((d,j)=>{const s=score(d);return el('button',{textContent:j+1,title:d,className:(s===1?'done':s?'part':'')+(d===sel?' sel':''),onclick:()=>{sel=d;render()}})}));
+ const past=DAYS.filter(d=>d<=t),sum=k=>past.reduce((a,d)=>a+(day(d)[k]||0),0);
+ let streak=0;for(let j=past.length-1;j>=0;j--){if(score(past[j])===1)streak++;else if(past[j]!==t)break}
+ const avg=n=>{const a=past.slice(-n);return a.length?Math.round(a.reduce((x,d)=>x+score(d),0)/a.length*100):0};
+ const tasks=past.flatMap(d=>day(d).t);
+ $('rep').replaceChildren(...[['সম্পূর্ণ দিন',past.filter(d=>score(d)===1).length],['টানা সম্পূর্ণ (streak)',streak],['শেষ ৭ দিনে অভ্যাস',avg(7)+'%'],['মোট অভ্যাস',avg(90)+'%'],['কাজ সম্পন্ন',tasks.filter(k=>k.d).length+'/'+tasks.length],['পানি (গ্লাস)',sum('water')],['Workout (মিনিট)',sum('fit')],['কদম',sum('steps')],['Deep Work (ঘণ্টা)',(sum('deep')/60).toFixed(1)]].map(([a,b])=>el('div',{className:'r'},el('span',{},a),String(b))));
+}
+function adder(input,btn,fn){$(btn).onclick=()=>{const v=$(input).value.trim();if(!v)return;fn(v);$(input).value='';done()}}
+adder('hn','ha',n=>S.habits.push({id:'h'+Date.now(),n,from:sel}));
+adder('tn','ta',n=>edit().t.push({n,d:false}));
+function download(name,text,type){const a=el('a',{href:URL.createObjectURL(new Blob([text],{type})),download:name});document.body.append(a);a.click();a.remove()}
+$('bk').onclick=()=>download('discipline90-backup-'+now()+'.json',JSON.stringify(S),'application/json');
+$('rs').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.habits)||!d.days)throw 0;S=d;ok=true;done();$('msg').textContent='Restore হয়েছে।'}catch(x){$('msg').textContent='এটি সঠিক backup ফাইল নয়।'}e.target.value=''};
+$('ics').onclick=()=>{
+ const stamp=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d+/g,'');
+ let out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Discipline90//BN'];
+ DAYS.filter(d=>d>=now()).forEach(d=>{const p=times(d);delete p.Sunrise;p.Workout=p.Fajr+.5;
+  Object.entries(p).forEach(([k,h])=>{const at=stamp(Date.parse(d)+(Math.round(h*60)-180)*6e4);
+   out.push('BEGIN:VEVENT','UID:'+d+k+'@d90','DTSTAMP:'+at,'DTSTART:'+at,k==='Workout'?'DURATION:PT1H':'DURATION:PT15M','SUMMARY:'+k,'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+k,'TRIGGER:PT0M','END:VALARM','END:VEVENT')})});
+ download('discipline90.ics',out.concat('END:VCALENDAR').join('\r\n'),'text/calendar');
+};
+document.addEventListener('visibilitychange',()=>{if(now()!==last){last=now();sel=clamp(last);render()}});
+render();
+</script></body></html>
